@@ -1,0 +1,201 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCoin(coin) {
+      return coin in ['BTC', 'ETH', 'LTC', 'USDT', 'SOL', 'BNB'];
+    }
+
+    function isValidScanStatus(status) {
+      return status in ['VERIFIED', 'PARTIAL', 'ERROR'];
+    }
+
+    function isValidPoolProvider(provider) {
+      return provider in ['TWOMINERS', 'BRAIINS', 'BITAXE_LOCAL', 'CUSTOM_JSON'];
+    }
+
+    function isValidInvestigation(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.address is string &&
+             data.address.size() >= 10 &&
+             data.address.size() <= 128 &&
+             data.blockchain is string &&
+             isValidCoin(data.blockchain) &&
+             data.networkLabel is string &&
+             data.networkLabel.size() >= 2 &&
+             data.networkLabel.size() <= 64 &&
+             data.balanceCoin is number &&
+             data.balanceCoin >= 0 &&
+             data.usdValue is number &&
+             data.usdValue >= 0 &&
+             data.receivedTotalCoin is number &&
+             data.receivedTotalCoin >= 0 &&
+             data.spentTotalCoin is number &&
+             data.spentTotalCoin >= 0 &&
+             data.feesPaidCoin is number &&
+             data.feesPaidCoin >= 0 &&
+             data.txCount is int &&
+             data.txCount >= 0 &&
+             data.recentTxHashes is list &&
+             data.recentTxHashes.size() <= 20 &&
+             (data.recentTxHashes.size() == 0 || (data.recentTxHashes[0] is string && data.recentTxHashes[0].size() <= 128)) &&
+             data.status is string &&
+             isValidScanStatus(data.status) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidMiningConfig(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.poolProvider is string &&
+             isValidPoolProvider(data.poolProvider) &&
+             data.label is string &&
+             data.label.size() >= 1 &&
+             data.label.size() <= 80 &&
+             data.endpointUrl is string &&
+             data.endpointUrl.size() >= 8 &&
+             data.endpointUrl.size() <= 300 &&
+             data.workerOrAddress is string &&
+             data.workerOrAddress.size() <= 128 &&
+             data.coinSymbol is string &&
+             isValidCoin(data.coinSymbol) &&
+             data.pollingIntervalSec is int &&
+             data.pollingIntervalSec >= 5 &&
+             data.pollingIntervalSec <= 3600 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidPresence(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.active is bool &&
+             data.lastSeen is timestamp &&
+             data.lastSeen <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/investigations/{investigationId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(investigationId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(investigationId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'address', 'blockchain', 'networkLabel',
+                         'balanceCoin', 'usdValue', 'receivedTotalCoin',
+                         'spentTotalCoin', 'feesPaidCoin', 'txCount',
+                         'recentTxHashes', 'status', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'address', 'blockchain', 'networkLabel',
+                         'balanceCoin', 'usdValue', 'receivedTotalCoin',
+                         'spentTotalCoin', 'feesPaidCoin', 'txCount',
+                         'recentTxHashes', 'status', 'notes', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidInvestigation(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidInvestigation(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       isValidId(investigationId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().address == existing().address &&
+                       incoming().blockchain == existing().blockchain &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'networkLabel', 'balanceCoin', 'usdValue',
+                         'receivedTotalCoin', 'spentTotalCoin', 'feesPaidCoin',
+                         'txCount', 'recentTxHashes', 'status', 'notes', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(investigationId);
+    }
+
+    match /users/{userId}/miningConfigs/{configId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(configId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(configId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'poolProvider', 'label', 'endpointUrl',
+                         'workerOrAddress', 'coinSymbol', 'pollingIntervalSec',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'poolProvider', 'label', 'endpointUrl',
+                         'workerOrAddress', 'coinSymbol', 'pollingIntervalSec',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidMiningConfig(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidMiningConfig(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       isValidId(configId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'poolProvider', 'label', 'endpointUrl', 'workerOrAddress',
+                         'coinSymbol', 'pollingIntervalSec', 'updatedAt'
+                       ]);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(configId);
+    }
+
+    match /presence/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || existing().active == true);
+      allow list: if isSignedIn() && existing().active == true;
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'active', 'lastSeen', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'active', 'lastSeen', 'updatedAt']) &&
+                       isValidPresence(incoming(), userId);
+
+      allow update: if isSignedIn() &&
+                       isValidPresence(incoming(), userId) &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['active', 'lastSeen', 'updatedAt']);
+
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+  }
+}

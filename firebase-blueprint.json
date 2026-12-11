@@ -1,0 +1,189 @@
+{
+  "entities": {
+    "WalletInvestigation": {
+      "title": "WalletInvestigation",
+      "description": "Verified public blockchain wallet investigation result saved by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID owning this investigation."
+        },
+        "address": {
+          "type": "string",
+          "description": "Public blockchain wallet address."
+        },
+        "blockchain": {
+          "type": "string",
+          "enum": ["BTC", "ETH", "LTC", "USDT", "SOL", "BNB"],
+          "description": "Cryptocurrency symbol."
+        },
+        "networkLabel": {
+          "type": "string",
+          "description": "Human-readable blockchain network name."
+        },
+        "balanceCoin": {
+          "type": "number",
+          "description": "Verified on-chain balance in native or token coin units."
+        },
+        "usdValue": {
+          "type": "number",
+          "description": "USD valuation at scan time based on market price."
+        },
+        "receivedTotalCoin": {
+          "type": "number",
+          "description": "Total verified incoming coin amount when provided by chain explorer."
+        },
+        "spentTotalCoin": {
+          "type": "number",
+          "description": "Total verified outgoing coin amount when provided by chain explorer."
+        },
+        "feesPaidCoin": {
+          "type": "number",
+          "description": "Total verified transaction fees observed in sampled transactions."
+        },
+        "txCount": {
+          "type": "integer",
+          "description": "Total confirmed/observed transaction count."
+        },
+        "recentTxHashes": {
+          "type": "array",
+          "description": "Up to 20 verified transaction hashes observed during scan."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["VERIFIED", "PARTIAL", "ERROR"],
+          "description": "Investigation outcome status."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional user note or wallet label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "address",
+        "blockchain",
+        "networkLabel",
+        "balanceCoin",
+        "usdValue",
+        "receivedTotalCoin",
+        "spentTotalCoin",
+        "feesPaidCoin",
+        "txCount",
+        "recentTxHashes",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MiningPoolConfig": {
+      "title": "MiningPoolConfig",
+      "description": "Non-secret mining pool or local authorized hardware monitoring configuration.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "poolProvider": {
+          "type": "string",
+          "enum": ["TWOMINERS", "BRAIINS", "BITAXE_LOCAL", "CUSTOM_JSON"],
+          "description": "Selected pool or hardware API adapter."
+        },
+        "label": {
+          "type": "string",
+          "description": "Friendly miner or pool label."
+        },
+        "endpointUrl": {
+          "type": "string",
+          "description": "Authorized pool or miner HTTP(S) API URL."
+        },
+        "workerOrAddress": {
+          "type": "string",
+          "description": "Public miner payout address or worker identifier."
+        },
+        "coinSymbol": {
+          "type": "string",
+          "enum": ["BTC", "ETH", "LTC", "USDT", "SOL", "BNB"],
+          "description": "Associated cryptocurrency symbol."
+        },
+        "pollingIntervalSec": {
+          "type": "integer",
+          "description": "Telemetry polling interval in seconds."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set via FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated via FieldValue.serverTimestamp()."
+        }
+      },
+      "required": [
+        "userId",
+        "poolProvider",
+        "label",
+        "endpointUrl",
+        "workerOrAddress",
+        "coinSymbol",
+        "pollingIntervalSec",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPresence": {
+      "title": "UserPresence",
+      "description": "Non-PII active session heartbeat for real connected user count.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated Firebase user UID."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether session is currently active."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest heartbeat."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest update."
+        }
+      },
+      "required": ["userId", "active", "lastSeen", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/investigations/{investigationId}": {
+      "schema": { "$ref": "#/entities/WalletInvestigation" },
+      "description": "User-owned saved public blockchain wallet investigations."
+    },
+    "/users/{userId}/miningConfigs/{configId}": {
+      "schema": { "$ref": "#/entities/MiningPoolConfig" },
+      "description": "User-owned mining pool and hardware monitoring configurations."
+    },
+    "/presence/{userId}": {
+      "schema": { "$ref": "#/entities/UserPresence" },
+      "description": "Active authenticated user session presence indicators."
+    }
+  }
+}
